@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'fix/**']
   pull_request:
 
 jobs:
@@ -20,10 +20,27 @@ jobs:
 
   python:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v4
-      - run: uv sync
-      - run: uv run ruff check .
-      - run: uv run mypy .
-      - run: uv run pytest
+      - run: uv sync --all-packages --frozen
+      - run: uv run --frozen ruff check .
+      # The API and worker each ship a top-level app package.
+      - run: uv run --frozen mypy services/shared
+      - run: uv run --frozen mypy services/api
+      - run: uv run --frozen mypy services/worker
+      - run: uv run --frozen pytest services/shared services/api
+      - run: cd services/worker && uv run --frozen --package gulp-worker pytest
+      - run: cd services/api && uv run --frozen --package gulp-api alembic upgrade head
+        env:
+          DATABASE_URL: postgresql+psycopg://postgres:ci@127.0.0.1:5432/postgres
