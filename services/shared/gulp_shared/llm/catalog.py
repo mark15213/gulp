@@ -58,8 +58,9 @@ PROVIDERS: dict[str, ProviderSpec] = {
         base_url="https://api.deepseek.com",
         capabilities=frozenset({"json", "stream", "tools"}),  # no vision
         models=(
-            ModelInfo("deepseek-chat", "DeepSeek Chat"),
-            ModelInfo("deepseek-reasoner", "DeepSeek Reasoner"),
+            ModelInfo("deepseek-flash", "DeepSeek Flash"),
+            ModelInfo("deepseek-flash-thinking", "DeepSeek Flash (thinking)"),
+            ModelInfo("deepseek-v4-pro", "DeepSeek V4 Pro"),
         ),
     ),
     "qwen": ProviderSpec(

@@ -109,13 +109,14 @@ async def publish_job(ctx: Ctx, snapshot_id: str) -> dict[str, Any]:
 
 
 @mcp.tool()
-async def claim_job(ctx: Ctx, job_id: str) -> dict[str, Any]:
+async def claim_job(ctx: Ctx, job_id: str, compact: bool = False) -> dict[str, Any]:
     """Atomically claim a pending job. Returns the full self-describing task:
     instruction (follow it exactly), input (the data), output_schema (your
-    result MUST validate against it), lease_expires_at."""
+    result MUST validate against it), lease_expires_at. Use compact=true to
+    avoid duplicate text and receive page spans for paginated PDFs."""
     return cast(
         "dict[str, Any]",
-        await _offload(ctx, agent_jobs.claim_job, job_id, deps.enqueue),
+        await _offload(ctx, agent_jobs.claim_job, job_id, deps.enqueue, compact),
     )
 
 

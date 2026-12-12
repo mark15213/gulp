@@ -73,6 +73,8 @@ async def test_complete_json_parses_forced_function_call() -> None:
         config=CFG,
     )
     assert out == {"answer": "42"}
+    assert fake.chat.completions.last_kwargs["model"] == "deepseek-flash"
+    assert fake.chat.completions.last_kwargs["extra_body"]["thinking"]["type"] == "disabled"
     assert fake.chat.completions.last_kwargs["tool_choice"]["function"]["name"] == "emit"
 
 

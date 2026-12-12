@@ -13,6 +13,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const { setUser } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [locale, setLocale] = useState<"en" | "zh">("en");
   const [inviteCode, setInviteCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +30,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       // defaultNonNullable on the Pydantic default) — pass it explicitly.
       const user = isLogin
         ? await login({ email, password })
-        : await register({ email, password, locale: "en", invite_code: inviteCode });
+        : await register({ email, password, locale, invite_code: inviteCode });
       setUser(user);
       router.replace("/");
       // The root Server Component omits authenticated chrome while rendering
@@ -80,6 +81,16 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
             onChange={(e) => setInviteCode(e.target.value)}
             required
           />
+        </label>
+      )}
+      {!isLogin && (
+        <label className={styles.field}>
+          <span className="t-label">Study language</span>
+          <select className={styles.input} value={locale}
+            onChange={(e) => setLocale(e.target.value === "zh" ? "zh" : "en")}>
+            <option value="en">English</option>
+            <option value="zh">简体中文</option>
+          </select>
         </label>
       )}
       {error && (

@@ -2,6 +2,7 @@ import React from "react";
 import type { PackBlockOut } from "@gulp/api-client";
 import { figureUrl } from "@gulp/api-client";
 import { Md } from "./Md";
+import { CompareLink } from "./SourcePane";
 import styles from "./PackReport.module.css";
 
 export function BlockView({ snapshotId, block }: { snapshotId: string; block: PackBlockOut }) {
@@ -41,6 +42,7 @@ export function BlockView({ snapshotId, block }: { snapshotId: string; block: Pa
             </tbody>
           </table>
           {block.caption && <figcaption className={styles.caption}>{block.caption}</figcaption>}
+          <CompareLink label={block.caption ?? ""} />
         </figure>
       );
     case "figure":
@@ -59,6 +61,7 @@ export function BlockView({ snapshotId, block }: { snapshotId: string; block: Pa
             <div className={styles.figureLabel}>{block.label}</div>
           )}
           <figcaption className={styles.explanation}>{block.explanation}</figcaption>
+          <CompareLink label={block.label} />
         </figure>
       );
     case "code":

@@ -24,7 +24,7 @@ from sqlalchemy.orm import sessionmaker
 
 _PNG = b"\x89PNG\r\n\x1a\n" + b"rest"
 _TEX = (b"\\begin{figure}\\includegraphics{a.png}"
-        b"\\caption{Overview.}\\label{fig:o}\\end{figure}")
+        b"\\caption{Overview of the method.}\\label{fig:o}\\end{figure}")
 
 
 def _session():  # type: ignore[no-untyped-def]
@@ -37,7 +37,7 @@ def _snap(s, url="https://arxiv.org/abs/2606.17162"):  # type: ignore[no-untyped
     s.add(User(id=DEV_USER_ID, display_name="Dev"))
     snap = Source(owner_id=DEV_USER_ID, kind=SourceKind.snapshot, title="T",
                   status=SnapshotStatus.ready, media_type=MediaType.pdf,
-                  origin_url=url)
+                  content_body="Figure 1: Overview of the method.", origin_url=url)
     s.add(snap)
     s.flush()
     return snap
@@ -92,7 +92,7 @@ async def test_skips_fetch_when_figures_exist(tmp_path, monkeypatch) -> None:  #
     snap = _snap(s)
     block = _pack_with_figure_block(s, snap)
     fig = SourceFigure(source_id=snap.id, order_index=0, label="fig:o",
-                       caption="Overview.", ext="png", mime_type="image/png")
+                       caption="Overview of the method.", ext="png", mime_type="image/png")
     s.add(fig)
     s.commit()
 

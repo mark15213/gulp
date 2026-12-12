@@ -52,7 +52,7 @@ def test_byok_credential_wins_over_env(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     s.flush()
     cfg = resolve_model_config(s, user.id)
-    assert cfg.provider == "deepseek" and cfg.model == "deepseek-chat"
+    assert cfg.provider == "deepseek" and cfg.model == "deepseek-flash"
     assert cfg.api_key.get_secret_value() == "sk-user"
     assert cfg.base_url == "https://api.deepseek.com"
     s.close()
@@ -81,7 +81,7 @@ def test_explicit_chat_selection_uses_matching_byok() -> None:
     )
     s.flush()
     cfg = resolve_model_config(s, user.id, provider_name="deepseek", model="deepseek-reasoner")
-    assert cfg.provider == "deepseek" and cfg.model == "deepseek-reasoner"
+    assert cfg.provider == "deepseek" and cfg.model == "deepseek-flash-thinking"
     assert cfg.api_key.get_secret_value() == "sk-chat"
     s.close()
 

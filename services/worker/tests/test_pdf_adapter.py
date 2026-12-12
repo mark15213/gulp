@@ -30,3 +30,45 @@ def test_pdf_title_falls_back_to_first_line_when_metadata_missing(tmp_path):
     c.save()
     nd = pdf_to_normdoc(p.read_bytes(), fallback_title="fallback", url="https://x/z.pdf")
     assert nd.title == "An Untitled Born-Digital Document"
+
+
+def test_page_spans_skip_banner_but_retain_empty_pages():
+    import pymupdf
+
+    with pymupdf.open() as doc:
+        first = doc.new_page()
+        first.insert_text((60, 70), "Published as a conference paper at ICLR 2023")
+        first.insert_text((60, 180), "A useful paper title")
+        doc.new_page()
+        doc.new_page().insert_text((60, 120), "Table 6: results")
+        data = doc.tobytes()
+    nd = pdf_to_normdoc(data, fallback_title="fallback", url="https://example.org/p.pdf")
+    assert nd.title == "A useful paper title"
+    assert nd.blocks[-1].section_label == "Page 3"
+    assert "\f\f" in nd.content_body
+    for block in nd.blocks:
+        assert block.bbox and nd.content_body[block.anchor.start:block.anchor.end] == block.text
+
+
+def test_aligned_table_cells_and_page_preview(tmp_path, monkeypatch):
+    import uuid
+
+    import pymupdf
+    from app.pipeline.previews import cache_previews
+    from gulp_shared.media import preview_path
+
+    monkeypatch.setattr("gulp_shared.settings.settings.media_dir", str(tmp_path))
+    with pymupdf.open() as doc:
+        doc.new_page().insert_text((50, 70), "Introduction")
+        page = doc.new_page()
+        page.insert_text((50, 70), "Model A")
+        page.insert_text((150, 70), "75.8%")
+        page.insert_text((220, 70), "53.8%")
+        page.insert_text((50, 120), "Table 6: original results")
+        data = doc.tobytes()
+    nd = pdf_to_normdoc(data, fallback_title="fallback", url="https://example.org/p.pdf")
+    assert "Model A | 75.8% | 53.8%" in nd.content_body
+    sid = uuid.uuid4()
+    cache_previews(sid, nd.content_body, data)
+    assert not preview_path(sid, nd.content_body, 1).exists()
+    assert preview_path(sid, nd.content_body, 2).read_bytes().startswith(b"\xff\xd8")

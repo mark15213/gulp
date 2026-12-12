@@ -4,7 +4,8 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
-from gulp_shared.models.source import Source
+from gulp_shared.media import preview_path
+from gulp_shared.models.source import MediaType, Source
 from gulp_shared.models.user import User
 from sqlalchemy.orm import Session
 
@@ -49,3 +50,22 @@ def get_figure_route(
         raise HTTPException(status_code=404, detail="figure not found")
     path, mime = found
     return FileResponse(path, media_type=mime)
+
+
+@router.get("/snapshots/{snapshot_id}/pages/{page}", response_class=FileResponse)
+def get_page_preview(
+    snapshot_id: uuid.UUID,
+    page: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> FileResponse:
+    source = _owned_snapshot(db, snapshot_id, user)
+    body = source.content_body or ""
+    if source.media_type != MediaType.pdf or not 1 <= page <= body.count("\f") + 1:
+        raise HTTPException(status_code=404, detail="no page preview")
+    path = preview_path(snapshot_id, body, page)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="no page preview")
+    return FileResponse(
+        path, media_type="image/jpeg", headers={"Cache-Control": "private, no-cache"}
+    )

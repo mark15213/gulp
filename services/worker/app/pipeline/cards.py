@@ -30,6 +30,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.prompts.cards import build_cards_messages
+from app.prompts.language import study_language
 
 logger = logging.getLogger("gulp.worker")
 
@@ -126,11 +127,12 @@ async def run_cards(
     pack_text: str,
     conversation_text: str = "",
     *,
+    locale: str = "en",
     provider: LLMProvider | None = None,
     config: ModelConfig | None = None,
 ) -> CardGeneration:
     cfg = config or ModelConfig()
-    system, messages = build_cards_messages(pack_text, conversation_text)
+    system, messages = build_cards_messages(pack_text, conversation_text, locale)
     return await complete_structured(
         response_model=CardGeneration,
         system=system,
@@ -187,6 +189,7 @@ async def generate_cards_for_source(
         generation = await run_cards(
             render_pack_text(pack),
             render_conversation(db, pack),
+            locale=study_language(db, source.owner_id),
             provider=provider,
             config=config,
         )

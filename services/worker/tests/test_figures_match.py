@@ -101,8 +101,9 @@ def test_group_logical_returns_empty_for_fallback_scan() -> None:
 def test_link_figures_links_by_number() -> None:
     s = _session()
     snap = _snap(s)
-    f1 = _figure(s, snap, 0, label="fig:a", caption="First.")
-    f2 = _figure(s, snap, 1, label="fig:b", caption="Second.")
+    snap.content_body = "Figure 1: First example of work.\nFigure 2: Second example of learning."
+    f1 = _figure(s, snap, 0, label="fig:a", caption="First example of work.")
+    f2 = _figure(s, snap, 1, label="fig:b", caption="Second example of learning.")
     b_two, b_one = _figure_blocks(s, snap, ["Figure 2", "Figure 1"])
     assert link_figures(s, snap) == 2
     assert b_two.data["figure_id"] == str(f2.id)
@@ -114,7 +115,8 @@ def test_link_figures_counts_subfigure_group_as_one() -> None:
     snap = _snap(s)
     _figure(s, snap, 0, label="fig:a", caption="Same.")
     _figure(s, snap, 1, label="fig:a", caption="Same.")
-    other = _figure(s, snap, 2, label="fig:b", caption="Other.")
+    snap.content_body = "Figure 2: Other example of learning."
+    other = _figure(s, snap, 2, label="fig:b", caption="Other example of learning.")
     (block,) = _figure_blocks(s, snap, ["Figure 2"])
     assert link_figures(s, snap) == 1
     assert block.data["figure_id"] == str(other.id)
@@ -132,7 +134,7 @@ def test_link_figures_skips_fallback_figures() -> None:
 def test_link_figures_never_overwrites_existing_link() -> None:
     s = _session()
     snap = _snap(s)
-    _figure(s, snap, 0, caption="First.")
+    _figure(s, snap, 0, caption="First example of work.")
     (block,) = _figure_blocks(s, snap, ["Figure 1"], preset={0: "manually-chosen"})
     assert link_figures(s, snap) == 0
     assert block.data["figure_id"] == "manually-chosen"
@@ -154,3 +156,27 @@ def test_link_figures_without_figures_or_pack_is_zero() -> None:
     assert link_figures(s, snap) == 0  # no figures at all
     _figure(s, snap, 0, caption="C.")
     assert link_figures(s, snap) == 0  # figures but no pack
+
+
+def test_missing_figure_does_not_shift_later_images() -> None:
+    s = _session()
+    snap = _snap(s)
+    snap.content_body = (
+        "Figure 1: Comparison of four prompting methods.\n"
+        "Figure 2: PaLM results by sample count.\n"
+        "Figure 5: Human-in-the-loop behavior correction example."
+    )
+    _figure(s, snap, 0, caption="Comparison of four prompting methods.")
+    edit = _figure(s, snap, 1, caption="Human-in-the-loop behavior correction example.")
+    missing, later = _figure_blocks(s, snap, ["Figure 2", "图 5"])
+    assert link_figures(s, snap) == 1
+    assert missing.data["figure_id"] is None
+    assert later.data["figure_id"] == str(edit.id)
+
+
+def test_no_caption_evidence_leaves_image_unlinked() -> None:
+    s = _session()
+    snap = _snap(s)
+    _figure(s, snap, 0, caption="Example of the method.")
+    _figure_blocks(s, snap, ["Figure 1"])
+    assert link_figures(s, snap) == 0

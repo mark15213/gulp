@@ -91,5 +91,32 @@ def test_figures_owned_by_other_user_404(db, tmp_path, monkeypatch) -> None:  # 
 
     client = _client(db)
     assert client.get(f"/snapshots/{snap.id}/figures").status_code == 404
+    assert client.get(f"/snapshots/{snap.id}/pages/1").status_code == 404
     assert client.get(f"/snapshots/{snap.id}/figures/{fig.id}").status_code == 404
     app.dependency_overrides.clear()
+
+
+def test_page_preview_requires_exact_source_revision_and_owner(db, tmp_path, monkeypatch):
+    from gulp_shared.media import preview_path
+    from gulp_shared.models.source import MediaType
+
+    sid, _ = _snap_with_figure(db, tmp_path, monkeypatch)
+    snap = db.get(Source, sid)
+    snap.media_type = MediaType.pdf
+    snap.content_body = "Page one\fTable 6: results"
+    db.commit()
+    path = preview_path(sid, snap.content_body, 2)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"jpeg")
+    client = _client(db)
+    try:
+        url = f"/snapshots/{sid}/pages"
+        r = client.get(f"{url}/2")
+        assert r.content == b"jpeg" and r.headers["content-type"] == "image/jpeg"
+        assert client.get(f"{url}/0").status_code == 404
+        assert client.get(f"{url}/1").status_code == 404
+        snap.content_body += " (revised)"
+        db.commit()
+        assert client.get(f"{url}/2").status_code == 404
+    finally:
+        app.dependency_overrides.clear()

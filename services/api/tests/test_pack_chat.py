@@ -192,7 +192,7 @@ def test_answer_stream_passes_explicit_model_to_provider(db) -> None:  # type: i
     assert fake.last_config is not None
     assert (fake.last_config.provider, fake.last_config.model) == (
         "deepseek",
-        "deepseek-reasoner",
+        "deepseek-flash-thinking",
     )
 
 
@@ -288,7 +288,7 @@ def test_stream_endpoint_uses_model_selected_by_chat(client, db, monkeypatch) ->
         assert response.status_code == 200
         assert _sse_events(response)[-1]["type"] == "done"
     assert fake.last_config is not None
-    assert fake.last_config.model == "deepseek-reasoner"
+    assert fake.last_config.model == "deepseek-flash-thinking"
 
 
 def test_stream_endpoint_requires_provider_and_model_together(client, db) -> None:  # type: ignore[no-untyped-def]
@@ -317,3 +317,15 @@ def test_messages_404_for_foreign_snapshot(client, db) -> None:  # type: ignore[
     db.commit()
     r = client.get(f"/snapshots/{foreign.id}/messages")
     assert r.status_code == 404
+
+
+def test_chat_sees_late_table_by_chinese_number(db):
+    ids = _pack(db)
+    snap = db.get(Source, ids["snap"])
+    snap.content_body = "See Table 6 for details." + "a" * 40000 + "\f75.8 53.8\nTable 6: QA"
+    db.commit()
+    fake = FakeStreamProvider("ok")
+    asyncio.run(_collect(answer_stream(db, ids["snap"], "表 6 有什么差异?", provider=fake)))
+    source = fake.last_system.split("Source excerpt:\n")[-1]
+    assert len(source) <= 12000
+    assert "[Page 2]\n75.8 53.8\nTable 6:" in source

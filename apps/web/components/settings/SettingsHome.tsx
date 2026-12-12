@@ -25,7 +25,8 @@ const SECTIONS = [
   {
     key: "preferences",
     title: "Preferences",
-    description: "Language and appearance.",
+    description: "Language for new reports and study cards.",
+    href: "/settings/preferences",
   },
   {
     key: "notifications",

@@ -28,7 +28,7 @@ If those tools are unavailable, stop and tell the user to connect it:
    - Publish the agreed set, then wait `retry_after_s` (~30s) before claiming —
      the worker is fetching and normalizing the document in the background.
 3. For each claimable job (up to 3 in parallel, one subagent per job):
-   a. `claim_job(job_id)` → on `{error: {code: "rebuilding" | "building"}}`,
+   a. `claim_job(job_id, compact=true)` → on `{error: {code: "rebuilding" | "building"}}`,
       wait ~30s and retry once; on `"leased"`, skip it.
    b. Dispatch a subagent with the claim payload. The subagent:
       - follows the payload's `instruction` exactly — the job is fully

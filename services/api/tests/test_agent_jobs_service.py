@@ -472,3 +472,19 @@ def test_publish_job_foreign_or_missing_snapshot_not_found(db, owner, enqueue): 
         with pytest.raises(AgentJobUnavailable) as exc:
             svc.publish_job(db, owner, bad, enqueue)
         assert exc.value.code == "not_found", bad
+
+
+def test_compact_input_preserves_unicode_offsets_and_blank_pages():
+    from app.services.agent_jobs import _compact_input
+
+    doc = {"media_type": "pdf", "content_body": "首😀\f\f最后", "blocks": []}
+    _compact_input(doc)
+    assert [doc["content_body"][b["anchor"]["start"]:b["anchor"]["end"]]
+            for b in doc["blocks"]] == ["首😀", "", "最后"]
+    article = {"content_body": "原文", "blocks": [
+        {"text": "原文", "anchor": {"start": 0, "end": 2}},
+        {"text": "edited", "anchor": {"start": 0, "end": 2}},
+    ]}
+    _compact_input(article)
+    assert "text" not in article["blocks"][0]
+    assert article["blocks"][1]["text"] == "edited"

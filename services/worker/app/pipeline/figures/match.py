@@ -1,14 +1,7 @@
-# services/worker/app/pipeline/figures/match.py
-"""Match imported figure blocks ("Figure 3") to extracted SourceFigure rows.
-
-Pure-code matching, no LLM: LaTeX assigns figure numbers in order of figure
-environments in the source, so the Nth logical figure in TeX order is
-"Figure N". Conservative by design — fallback-scanned figures (no TeX
-metadata at all) are skipped because their order is filename-sorted, and an
-existing figure_id (a manual link) is never overwritten.
-"""
+"""Link only unique caption matches. Missing assets invalidate positional numbering."""
 
 import re
+import unicodedata
 
 from gulp_shared.models.knowledge_pack import (
     KnowledgePack,
@@ -21,7 +14,7 @@ from gulp_shared.models.source_figure import SourceFigure
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-_FIG_NUM = re.compile(r"^fig(?:ure)?\.?\s*(\d+)", re.IGNORECASE)
+_FIG_NUM = re.compile(r"^(?:fig(?:ure)?|图)\.?\s*(\d+)", re.IGNORECASE)
 
 
 def fig_number(label: str) -> int | None:
@@ -50,6 +43,28 @@ def group_logical(figures: list[SourceFigure]) -> list[SourceFigure]:
     return logical
 
 
+_CAPTION = re.compile(r"(?:^|\n)\s*(?:fig(?:ure)?\.?|图)\s*(\d{1,5})\s*[:：.]\s*", re.I)
+
+
+def _words(text: str) -> list[str]:
+    # Normalize PDF ligatures and line breaks. TeX caption extraction can
+    # stop at a macro, so compare the prefix that precedes it.
+    prefix = re.split(r"\\[a-zA-Z]+", text, maxsplit=1)[0]
+    prefix = re.sub(r"-\s*\n\s*", "", prefix)
+    return re.findall(r"\w+", unicodedata.normalize("NFKC", prefix).casefold())[:12]
+
+
+def caption_matches(body: str, figures: list[SourceFigure]) -> dict[int, SourceFigure]:
+    candidates: dict[int, list[SourceFigure]] = {}
+    for match in _CAPTION.finditer(body):
+        words = _words(body[match.end():match.end() + 500])
+        for figure in figures:
+            key = _words(figure.caption or "")
+            if len(key) >= 4 and words[:len(key)] == key:
+                candidates.setdefault(int(match[1]), []).append(figure)
+    return {number: rows[0] for number, rows in candidates.items() if len(rows) == 1}
+
+
 def link_figures(db: Session, source: Source) -> int:
     """Fill figure_id on unlinked figure blocks by figure number.
 
@@ -63,6 +78,7 @@ def link_figures(db: Session, source: Source) -> int:
     logical = group_logical(figures) if figures else []
     if not logical:
         return 0
+    matches = caption_matches(source.content_body or "", logical)
     blocks = db.scalars(
         select(PackBlock)
         .join(PackSection, PackBlock.section_id == PackSection.id)
@@ -78,9 +94,9 @@ def link_figures(db: Session, source: Source) -> int:
         if block.data.get("figure_id"):
             continue  # a manual link wins
         n = fig_number(block.data.get("label") or "")
-        if n is None or not 1 <= n <= len(logical):
+        if n is None or n not in matches:
             continue
-        block.data = {**block.data, "figure_id": str(logical[n - 1].id)}
+        block.data = {**block.data, "figure_id": str(matches[n].id)}
         linked += 1
     db.flush()
     return linked

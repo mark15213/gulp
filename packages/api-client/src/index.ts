@@ -361,6 +361,10 @@ export async function getFigures(snapshotId: string): Promise<FigureAssetOut[]> 
 }
 
 // Bytes URL for an <img src>. Built from baseUrl like the other non-JSON endpoints.
+export function pagePreviewUrl(snapshotId: string, page: number): string {
+  return baseUrl + "/snapshots/" + snapshotId + "/pages/" + page;
+}
+
 export function figureUrl(snapshotId: string, figureId: string): string {
   return `${baseUrl}/snapshots/${snapshotId}/figures/${figureId}`;
 }
@@ -600,6 +604,12 @@ export async function register(body: RegisterBody): Promise<UserPublic> {
 export async function login(body: LoginBody): Promise<UserPublic> {
   const { data, error } = await client.POST("/auth/login", { body });
   if (error || !data) throw new Error("login failed");
+  return data;
+}
+
+export async function setStudyLanguage(locale: UserPublic["locale"]): Promise<UserPublic> {
+  const { data, error } = await client.PATCH("/auth/me", { body: { locale } });
+  if (error || !data) throw new Error("Could not save language");
   return data;
 }
 

@@ -14,12 +14,13 @@ describe("SettingsHome", () => {
 
   it("greys out unimplemented sections as non-links", () => {
     render(<SettingsHome />);
-    for (const label of ["Account", "Preferences", "Notifications"]) {
+    for (const label of ["Account", "Notifications"]) {
       const title = screen.getByText(label);
       const card = title.closest("[aria-disabled]");
       expect(card, `${label} card should be aria-disabled`).toBeTruthy();
       expect(card?.closest("a")).toBeNull();
     }
-    expect(screen.getAllByText("Coming soon").length).toBe(3);
+    expect(screen.getAllByText("Coming soon").length).toBe(2);
+    expect(screen.getByRole("link", { name: /Preferences/ }).getAttribute("href")).toBe("/settings/preferences");
   });
 });

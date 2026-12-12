@@ -293,8 +293,33 @@ def _rebuild(db: Session, job: AgentJob, enqueue: Callable[..., None]) -> AgentJ
     )
 
 
+def _compact_input(doc: dict[str, Any]) -> None:
+    """Drop duplicate strings only when the original can be recovered exactly."""
+    body = doc.get("content_body")
+    if not isinstance(body, str):
+        return
+    if doc.get("media_type") == "pdf" and "\f" in body:
+        # Geometry is retained in the full archive. A page index is sufficient
+        # for reading and source citations, even for thousands of layout blocks.
+        pages = []
+        offset = 0
+        for number, text in enumerate(body.split("\f"), 1):
+            page_end = offset + len(text)
+            pages.append({"section_label": f"Page {number}",
+                          "anchor": {"kind": "char_range", "start": offset, "end": page_end}})
+            offset = page_end + 1
+        doc["blocks"] = pages
+        return
+    for block in doc.get("blocks", []):
+        anchor = block.get("anchor") or {}
+        start, end = anchor.get("start"), anchor.get("end")
+        if (isinstance(start, int) and isinstance(end, int)
+                and 0 <= start <= end <= len(body) and body[start:end] == block.get("text")):
+            del block["text"]
+
+
 def claim_job(
-    db: Session, user: User, job_id: str, enqueue: Callable[..., None]
+    db: Session, user: User, job_id: str, enqueue: Callable[..., None], compact: bool = False
 ) -> dict[str, Any]:
     job = _get_owned(db, user, job_id)
     if job.state in (AgentJobState.done, AgentJobState.failed):
@@ -310,6 +335,12 @@ def claim_job(
     payload = _read_archive(str(job.snapshot_id), job.kind)
     if payload is None:
         raise _rebuild(db, job, enqueue)
+    if compact and job.kind is AgentJobKind.digest:
+        _compact_input(payload["input"])
+        payload["instruction"] += (
+            "\nCompact input: read content_body once. Recover omitted block text using "
+            "content_body[anchor.start:anchor.end] in Unicode code points, end exclusive.\n"
+        )
     # Atomic lease acquisition: re-check claimability inside the UPDATE's WHERE so
     # a concurrent claim between the reads above and here can't double-lease. A
     # rowcount of 0 means another agent won the row → surface the "leased" error.

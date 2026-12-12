@@ -86,6 +86,24 @@ def _tool_param(t: ToolSpec) -> dict[str, Any]:
     }
 
 
+def current_model(provider: str | None, model: str) -> str:
+    if provider == "deepseek":
+        return {"deepseek-chat": "deepseek-flash",
+                "deepseek-reasoner": "deepseek-flash-thinking"}.get(model, model)
+    return model
+
+
+def _model_params(config: ModelConfig, *, forced: bool) -> dict[str, Any]:
+    if config.provider != "deepseek":
+        return {"model": config.model}
+    model = current_model(config.provider, config.model)
+    thinking = model in {"deepseek-flash-thinking", "deepseek-v4-pro"} and not forced
+    return {
+        "model": model.removesuffix("-thinking"),
+        "extra_body": {"thinking": {"type": "enabled" if thinking else "disabled"}},
+    }
+
+
 class OpenAICompatProvider:
     def __init__(self, client: Any | None = None) -> None:
         self._client = client
@@ -105,7 +123,7 @@ class OpenAICompatProvider:
     ) -> dict[str, Any]:
         try:
             resp = await self._get_client(config).chat.completions.create(
-                model=config.model,
+                **_model_params(config, forced=True),
                 max_tokens=config.max_tokens,
                 temperature=config.temperature,
                 messages=_serialize(system, messages),
@@ -138,7 +156,7 @@ class OpenAICompatProvider:
         config: ModelConfig,
     ) -> AsyncIterator[StreamEvent]:
         kwargs: dict[str, Any] = {
-            "model": config.model,
+            **_model_params(config, forced=False),
             "max_tokens": config.max_tokens,
             "temperature": config.temperature,
             "messages": _serialize(system, messages),

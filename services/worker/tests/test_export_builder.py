@@ -107,3 +107,15 @@ def test_zip_claude_md_carries_untrusted_clause():
                              created_at="2026-06-26T00:00:00Z")
     files = read_zip(data)
     assert UNTRUSTED_INPUT_CLAUSE in find_entry(files, "CLAUDE.md").decode()
+
+
+def test_chinese_prompts_in_both_archives_and_mcp():
+    digest = build_job_archive(snapshot_id="s", owner_id="u", normdoc=_doc(),
+                               created_at="2026-01-01", locale="zh")
+    cards = build_cards_job_archive(snapshot_id="s", owner_id="u", pack_text="Study",
+                                    conversation_text="", created_at="2026-01-01", locale="zh")
+    for data in (digest, cards):
+        for file in ("prompt.md", "instructions.mcp.md"):
+            text = find_entry(read_zip(data), file).decode()
+            assert "Simplified Chinese" in text
+            assert "Write everything in English" not in text

@@ -118,7 +118,9 @@ def snooze(
     if nxt_id:
         nc = db.get(Card, uuid.UUID(nxt_id))
         if nc is not None:  # tolerate a card deleted mid-session (C6)
-            nxt = svc.to_session_card_out(db, nc)
+            nxt = svc.to_session_card_out(
+                db, nc, reason="retest" if _is_retest(db, session_id, nc.id) else None
+            )
     # snooze doesn't change mastery; echo the snoozed card's current state
     snoozed = db.get(Card, body.card_id)
     ladder = snoozed.ladder.value if snoozed and snoozed.ladder else mastery.INITIAL_LADDER

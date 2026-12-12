@@ -22,9 +22,11 @@ from app.export.builder import build_cards_job_archive, build_job_archive
 from app.export.importer import import_result_archive
 from app.pipeline.adapters.fetch import FetchedDoc, fetch_document
 from app.pipeline.cards import render_conversation, render_pack_text
+from app.pipeline.classify import detect_genre
 from app.pipeline.persist import persist_pack
 from app.pipeline.run import _to_normdoc
 from app.pipeline.schemas import draft_from_paper_report
+from app.prompts.language import study_language
 
 logger = logging.getLogger("gulp.worker")
 
@@ -73,6 +75,8 @@ async def run_build_export(
             raise ValueError("extraction produced no content")
         source.content_body = normdoc.content_body
         source.media_type = MediaType(normdoc.media_type)
+        if source.genre is None:
+            source.genre = detect_genre(source.origin_url, normdoc.media_type)
         if (
             source.origin_url
             and source.title == host_of(source.origin_url)
@@ -83,6 +87,7 @@ async def run_build_export(
         data = build_job_archive(
             snapshot_id=str(source.id),
             owner_id=str(source.owner_id),
+            locale=study_language(db, source.owner_id),
             normdoc=normdoc,
             created_at=now or datetime.now(UTC).isoformat(),
         )
@@ -126,6 +131,7 @@ def run_build_cards_export(
         data = build_cards_job_archive(
             snapshot_id=str(source.id),
             owner_id=str(source.owner_id),
+            locale=study_language(db, source.owner_id),
             pack_text=render_pack_text(pack),
             conversation_text=render_conversation(db, pack),
             created_at=now or datetime.now(UTC).isoformat(),

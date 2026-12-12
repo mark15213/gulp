@@ -4,6 +4,7 @@ surfaced masked."""
 
 from gulp_shared.llm.catalog import PROVIDERS, get_spec
 from gulp_shared.llm.crypto import decrypt_key, encrypt_key, mask_key
+from gulp_shared.llm.openai_compat import current_model
 from gulp_shared.llm.resolve import ping_credential
 from gulp_shared.models.user import User
 from gulp_shared.models.user_llm_credential import UserLLMCredential
@@ -42,7 +43,7 @@ def get_llm_settings(db: Session, user: User) -> LLMSettingsOut:
     )
     return LLMSettingsOut(
         default_provider=user.llm_provider,
-        default_model=user.llm_model,
+        default_model=current_model(user.llm_provider, user.llm_model) if user.llm_model else None,
         credentials=[
             CredentialOut(
                 provider=c.provider, masked_key=mask_key(decrypt_key(c.api_key_encrypted))
@@ -82,6 +83,7 @@ def delete_credential(db: Session, user: User, provider: str) -> None:
 
 def set_default(db: Session, user: User, provider: str, model: str) -> None:
     spec = get_spec(provider)  # unknown provider -> LLMError -> 404
+    model = current_model(provider, model)
     if model not in {m.id for m in spec.models}:
         raise ValueError(f"unknown model {model!r} for {provider}")
     if _find(db, user, provider) is None:

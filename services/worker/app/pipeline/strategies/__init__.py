@@ -19,9 +19,10 @@ async def build_pack_draft(
     genre: SourceGenre | None,
     normdoc: NormDoc,
     *,
+    locale: str = "en",
     provider: LLMProvider | None = None,
     config: ModelConfig | None = None,
 ) -> PackDraft:
     if genre is SourceGenre.paper:
-        return await build_paper_draft(normdoc, provider=provider, config=config)
+        return await build_paper_draft(normdoc, provider=provider, config=config, locale=locale)
     return build_preserve_draft(normdoc)

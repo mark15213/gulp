@@ -99,8 +99,9 @@ def compose_session(
     for c in cards:
         ref = compose.CardRef(card_id=str(c.id), source_id=str(c.source_id))
         next_review_at = _aware(c.next_review_at)
-        if c.reps == 0:
-            new.append(ref)
+        if c.reps == 0 and not c.lapses:
+            if next_review_at is None or next_review_at <= now:
+                new.append(ref)
         elif mastery.is_due(next_review_at, now):
             if mastery.is_at_risk(next_review_at, c.interval_days, now):
                 due_ar.append(ref)
@@ -167,6 +168,10 @@ def record_review(
     if sess is None or sess.owner_id != owner_id:
         raise ValueError("session_not_found")
     now = _now()
+    retest = db.scalar(select(ReviewEvent.id).where(
+        ReviewEvent.session_id == session_id, ReviewEvent.card_id == card_id,
+        ReviewEvent.grade == ReviewGrade.missed,
+    ).limit(1)) is not None
     db.add(ReviewEvent(
         owner_id=owner_id, session_id=session_id, card_id=card_id,
         grade=ReviewGrade(grade), response=response, at=now,
@@ -187,38 +192,56 @@ def record_review(
     jitter = random.uniform(-1.0, 1.0)
     card.next_review_at = now + timedelta(days=max(1.0, sched.interval_days + jitter))
     card.last_reviewed_at = now
-    card.ladder = MasteryLadder(advance_from_current(db, card, sched, grade, is_mcq))
+    # A same-session correction is practice. Require a spaced success before
+    # promoting, and do not penalize the same lapse twice on the ladder.
+    if retest or grade == "missed":
+        card.next_review_at = now + timedelta(days=1)
+    if not retest:
+        card.ladder = MasteryLadder(advance_from_current(db, card, sched, grade, is_mcq))
     card.mastery_updated_at = now
     db.commit()
     return card
 
 
+def _pending(db: Session, sess: GulpSession) -> list[tuple[Card, bool]]:
+    """Project the same queue for resume and next-card. Retest each miss once."""
+    planned = sess.planned_card_ids
+    cards = {str(c.id): c for c in db.scalars(
+        select(Card).join(Source, Card.source_id == Source.id).where(
+            Card.id.in_([uuid.UUID(cid) for cid in planned]),
+            Card.status == CardStatus.accepted,
+            Card.deleted_at.is_(None), Source.deleted_at.is_(None),
+            Source.owner_id == sess.owner_id,
+        )
+    )}
+    grades: dict[str, list[ReviewGrade]] = {}
+    for cid, grade in db.execute(
+        select(ReviewEvent.card_id, ReviewEvent.grade)
+        .where(ReviewEvent.session_id == sess.id)
+        .order_by(ReviewEvent.at, ReviewEvent.id)
+    ):
+        grades.setdefault(str(cid), []).append(grade)
+    unseen = [(cards[cid], False) for cid in planned if cid in cards and cid not in grades]
+    retests = [(cards[cid], True) for cid, history in grades.items()
+               if cid in cards and history == [ReviewGrade.missed]]
+    return unseen + retests
+
+
 def next_card_id(db: Session, session_id: uuid.UUID, owner_id: uuid.UUID) -> str | None:
     sess = db.get(GulpSession, session_id)
-    if sess is None:
+    if sess is None or sess.owner_id != owner_id:
         return None
-    # events this session, by card
-    stmt = select(ReviewEvent.card_id, ReviewEvent.grade).where(
-        ReviewEvent.session_id == session_id
-    ).order_by(ReviewEvent.at)
-    last: dict[str, str] = {}
-    for cid, g in db.execute(stmt):
-        last[str(cid)] = g.value
-    # 1) planned cards with no passing event yet
-    for cid in sess.planned_card_ids:
-        if last.get(cid) in (None, "missed"):
-            return cid
-    # 2) any missed card (live retest) not yet recovered
-    for cid, g in last.items():
-        if g == "missed":
-            return cid
-    return None
+    pending = _pending(db, sess)
+    return str(pending[0][0].id) if pending else None
 
 
 def snooze(db: Session, owner_id: uuid.UUID, card_id: uuid.UUID) -> None:
     card = db.get(Card, card_id)
     if card is None:
         raise ValueError("card_not_found")
+    sess = current_session(db, owner_id)
+    if sess and str(card_id) in sess.planned_card_ids:
+        sess.planned_card_ids = [cid for cid in sess.planned_card_ids if cid != str(card_id)]
     card.next_review_at = _now() + timedelta(days=1)
     db.commit()
 
@@ -272,7 +295,7 @@ def summarize(db: Session, session_id: uuid.UUID, owner_id: uuid.UUID) -> dict[s
     now = _now()
     due_count = sum(
         1 for c in _accepted_cards(db, owner_id)
-        if c.reps > 0 and mastery.is_due(_aware(c.next_review_at), now)
+        if (c.reps > 0 or c.lapses) and mastery.is_due(_aware(c.next_review_at), now)
     )
     from app.services.inbox import list_inbox
     return {
@@ -286,7 +309,7 @@ def summarize(db: Session, session_id: uuid.UUID, owner_id: uuid.UUID) -> dict[s
 
 
 def _reason_for(card: Card, now: datetime) -> _Reason:
-    if card.reps == 0:
+    if card.reps == 0 and not card.lapses:
         return "new"
     if mastery.is_at_risk(_aware(card.next_review_at), card.interval_days, now):
         return "at_risk"
@@ -308,11 +331,10 @@ def to_session_card_out(
 
 
 def to_session_out(db: Session, sess: GulpSession) -> SessionOut:
-    cards: list[SessionCardOut] = []
-    for cid in sess.planned_card_ids:
-        c = db.get(Card, uuid.UUID(cid))
-        if c is not None:  # tolerate a card deleted mid-session (C6)
-            cards.append(to_session_card_out(db, c))
+    cards = [
+        to_session_card_out(db, card, reason="retest" if retest else None)
+        for card, retest in _pending(db, sess)
+    ]
     return SessionOut(
         id=sess.id, scope_type=sess.scope_type.value, target_minutes=sess.target_minutes,
         status=sess.status.value, started_at=sess.started_at, cards=cards,

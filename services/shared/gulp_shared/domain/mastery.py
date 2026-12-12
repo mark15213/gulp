@@ -40,7 +40,7 @@ def advance_ladder(
         rung = "can_distinguish"
     if sched.interval_days >= 21 and sched.reps >= 3:
         rung = "can_apply"
-    if sched.interval_days >= 60 and sched.reps >= 4 and not recent_lapse:
+    if grade == "got_it" and sched.interval_days >= 60 and sched.reps >= 4 and not recent_lapse:
         rung = "mastered"
     # a good-enough grade never demotes below where the card already is
     return rung if LADDER.index(rung) >= LADDER.index(current) else current

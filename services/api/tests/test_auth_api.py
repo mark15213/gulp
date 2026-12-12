@@ -101,3 +101,11 @@ def test_register_open_when_invite_code_empty(auth_client) -> None:  # type: ign
         json={"email": "open@example.com", "password": "hunter2hunter"},
     )
     assert resp.status_code == 201
+
+
+def test_study_language_is_user_scoped_and_validated(auth_client):
+    assert auth_client.patch("/auth/me", json={"locale": "zh"}).status_code == 401
+    auth_client.post("/auth/register", json={"email": "study@example.org", "password": "password"})
+    assert auth_client.patch("/auth/me", json={"locale": "zh"}).status_code == 200
+    assert auth_client.patch("/auth/me", json={"locale": "xx"}).status_code == 422
+    assert auth_client.get("/auth/me").json()["locale"] == "zh"

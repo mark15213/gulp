@@ -41,7 +41,9 @@ export function SessionRunner({ initial }: { initial: GulpSession }) {
   const finishing = useRef(false);
   // Card ids already given a within-session retest pass, so a repeated
   // `missed` grade doesn't re-queue them forever (see grade() below).
-  const retested = useRef<Set<string>>(new Set());
+  const retested = useRef<Set<string>>(
+    new Set(initial.cards.filter((c) => c.reason === "retest").map((c) => c.id)),
+  );
 
   const current = queue[0] ?? null;
   const total = index + queue.length;

@@ -55,3 +55,21 @@ describe("ReaderToggle", () => {
     ).toBeTruthy();
   });
 });
+
+it("compares a Chinese table caption with the exact PDF page", async () => {
+  const pack = { ...PACK, sections: [{
+    id: "s", heading: "Test", blocks: [{
+      type: "table", id: "b", caption: "第 2 页表 6", headers: ["Model"], rows: [["Test"]],
+    }],
+  }] } as unknown as api.PackOut;
+  render(<ReaderToggle pack={pack} snapshotId="s1" cardsStatus={null}
+    originUrl="https://arxiv.org/abs/2307.03172v2" source={"See Table 6.\f75.8\nTable 6: Results"} />);
+  await userEvent.click(screen.getByRole("button", { name: /Compare with source/ }));
+  expect(screen.getByText("Table 6:").tagName).toBe("MARK");
+  expect(screen.getByRole("link", { name: /PDF/ }).getAttribute("href"))
+    .toBe("https://arxiv.org/pdf/2307.03172v2#page=2");
+  await userEvent.selectOptions(screen.getByLabelText("Source page"), "0");
+  expect(screen.getByText("See Table 6.")).toBeTruthy();
+  await userEvent.click(screen.getByLabelText("Close source"));
+  expect(screen.queryByLabelText("Source page")).toBeNull();
+});

@@ -62,3 +62,6 @@ def test_snooze_happy_path(client, db, owner, make_accepted_card):
     r = client.post(f"/gulp/sessions/{sess['id']}/snooze", json={"card_id": card_id})
     assert r.status_code == 200
     assert "next_card" in r.json()
+    assert r.json()["done"] and r.json()["next_card"] is None
+    assert client.get("/gulp/sessions/current").json()["cards"] == []
+    assert client.post("/gulp/sessions", json={"scope_type": "daily"}).json()["cards"] == []

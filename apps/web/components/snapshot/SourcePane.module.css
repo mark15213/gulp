@@ -1,0 +1,76 @@
+.link {
+  color: var(--text-2);
+  background: var(--fill);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  padding: 5px 12px;
+  margin-top: var(--space-2);
+}
+.link:hover { color: var(--text-1); border-color: var(--border-strong); }
+.pane {
+  position: sticky;
+  top: calc(var(--reader-toolbar-h) + 16px);
+  min-width: 0;
+  height: calc(100dvh - var(--reader-toolbar-h) - 32px);
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.bar select { font: inherit; color: inherit; background: var(--surface); padding: 4px; }
+.bar a { color: inherit; text-decoration: underline; }
+.bar button {
+  margin-left: auto;
+  background: none;
+  color: inherit;
+  font-size: 20px;
+  border: 0;
+  padding: 0 4px;
+}
+.text {
+  position: relative;
+  overflow-y: auto;
+  padding: var(--space-4);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 16px/1.55 Georgia, serif;
+  color: var(--text-1);
+  overscroll-behavior: contain;
+}
+.text mark { background: #fde59a; color: #302509; padding: 3px; }
+@container reader (max-width: 800px) {
+  .pane {
+    position: fixed;
+    inset: auto 0 0;
+    height: 42dvh;
+    z-index: 10;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    box-shadow: var(--shadow-overlay);
+  }
+}
+.bar .toggle {
+  color: var(--text-1);
+  font-size: 13px;
+  background: var(--fill);
+  padding: 5px 9px;
+  border-radius: var(--radius-pill);
+}
+.scan { overflow: auto; overscroll-behavior: contain; }
+.scan button { display: block; padding: 0; border: 0; width: 100%; cursor: zoom-in; }
+.scan button[aria-pressed="true"] { width: 230%; cursor: zoom-out; }
+.scan img { display: block; width: 100%; }
+@media (max-width: 540px) {
+  .bar { padding: 8px; gap: 5px; }
+}

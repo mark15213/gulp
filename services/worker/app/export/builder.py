@@ -21,7 +21,7 @@ from app.pipeline.normdoc import NormDoc
 
 
 def build_job_archive(
-    *, snapshot_id: str, owner_id: str, normdoc: NormDoc, created_at: str
+    *, snapshot_id: str, owner_id: str, normdoc: NormDoc, created_at: str, locale: str = "en"
 ) -> bytes:
     norm_doc_bytes = normdoc.model_dump_json(indent=2).encode()
     manifest = build_manifest(
@@ -32,8 +32,8 @@ def build_job_archive(
     )
     files = {
         "CLAUDE.md": claude_md().encode(),
-        ae.INSTRUCTIONS_MCP: mcp_claude_md().encode(),
-        "prompt.md": prompt_md().encode(),
+        ae.INSTRUCTIONS_MCP: mcp_claude_md(locale).encode(),
+        "prompt.md": prompt_md(locale).encode(),
         ae.MANIFEST: json.dumps(manifest, indent=2).encode(),
         ae.INPUT_NORM_DOC: norm_doc_bytes,
         ae.SCHEMA_PACK: json.dumps(pack_schema(), indent=2).encode(),
@@ -50,6 +50,7 @@ def build_cards_job_archive(
     pack_text: str,
     conversation_text: str,
     created_at: str,
+    locale: str = "en",
 ) -> bytes:
     """A card-generation job: the rendered pack (+ conversation) an external
     agent turns into `result/cards.json` (the CardsPayload import contract)."""
@@ -63,8 +64,8 @@ def build_cards_job_archive(
     )
     files = {
         "CLAUDE.md": cards_claude_md().encode(),
-        ae.INSTRUCTIONS_MCP: mcp_cards_claude_md().encode(),
-        "prompt.md": cards_prompt_md().encode(),
+        ae.INSTRUCTIONS_MCP: mcp_cards_claude_md(locale).encode(),
+        "prompt.md": cards_prompt_md(locale).encode(),
         ae.MANIFEST: json.dumps(manifest, indent=2).encode(),
         ae.INPUT_PACK: pack_text.encode(),
         ae.SCHEMA_CARDS: json.dumps(cards_schema(), indent=2).encode(),

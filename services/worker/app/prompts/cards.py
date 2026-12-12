@@ -5,6 +5,7 @@ The model reasons a short per-source *curriculum* as a chain-of-thought (the
 content plus the learner's per-block conversation, then emits the cards.
 """
 
+from app.prompts.language import localize
 from gulp_shared.llm.base import ChatMessage
 
 _SYSTEM = """You are a learning-science expert. A learner has read the knowledge \
@@ -44,13 +45,15 @@ grounded in the pack's domain, never obviously wrong.
 - cloze prompts mark the blank with ____ (four underscores).
 - Test understanding, not trivia: prefer the core ideas, mechanisms, and results \
 over incidental numbers.
+- Include a transfer question and a plausible misconception when supported.
+  In explanations point back to the relevant experiment and its table or figure.
 - Every card must be answerable from the pack alone. Never invent facts.
 - Prompts must stand alone: name the source/method they refer to, since cards \
 are reviewed weeks later without the pack at hand."""
 
 
 def build_cards_messages(
-    pack_text: str, conversation_text: str = ""
+    pack_text: str, conversation_text: str = "", locale: str = "en"
 ) -> tuple[str, list[ChatMessage]]:
     user = f"The knowledge pack:\n\n---\n{pack_text}"
     if conversation_text.strip():
@@ -59,4 +62,4 @@ def build_cards_messages(
             "(their questions reveal what to weight):\n\n"
             f"{conversation_text}"
         )
-    return _SYSTEM, [ChatMessage(role="user", content=user)]
+    return localize(_SYSTEM, locale), [ChatMessage(role="user", content=user)]

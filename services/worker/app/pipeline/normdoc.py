@@ -11,7 +11,7 @@ from pydantic import BaseModel, model_validator
 def _clean_text(s: str) -> str:
     """Replace characters no downstream store can hold with U+FFFD.
 
-    pypdf text extraction and html.unescape can emit two kinds of un-storable
+    PDF text extraction and html.unescape can emit two kinds of un-storable
     characters from broken encodings:
       - lone UTF-16 surrogate code points (U+D800–U+DFFF): not UTF-8 encodable,
         so they crash JSON serialization (the export builder);
@@ -39,6 +39,7 @@ class NormBlock(BaseModel):
     text: str
     section_label: str | None = None
     anchor: Anchor
+    bbox: tuple[float, float, float, float] | None = None
 
 
 class NormDoc(BaseModel):

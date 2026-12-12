@@ -50,10 +50,10 @@ async def test_run_digest_returns_validated_result() -> None:
     assert prov.last_body is not None and "short body" in prov.last_body  # not truncated
 
 
-async def test_over_budget_content_is_truncated() -> None:
+async def test_over_budget_content_includes_late_evidence() -> None:
     prov = FakeProvider(_PAYLOAD)
-    big = "x" * (MAX_DIGEST_CHARS + 500)
+    big = "Opening" + "x" * (MAX_DIGEST_CHARS * 2) + "\nTable 6: Final test"
     out = await run_digest(_doc(big), provider=prov)
     assert prov.last_body is not None and len(prov.last_body) <= MAX_DIGEST_CHARS + 100
-    assert big[:MAX_DIGEST_CHARS] in prov.last_body  # truncated body was sent
+    assert "Opening" in prov.last_body and "Table 6: Final test" in prov.last_body
     assert isinstance(out, PaperReport)

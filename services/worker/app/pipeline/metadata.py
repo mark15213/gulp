@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.pipeline.adapters.arxiv import arxiv_title
 from app.pipeline.adapters.fetch import FetchedDoc, fetch_document
-from app.pipeline.run import normdoc_from_fetched
+from app.pipeline.run import _to_normdoc
 
 logger = logging.getLogger("gulp.worker")
 
@@ -24,10 +24,15 @@ async def run_resolve_metadata(
     if not source.origin_url:
         return
     try:
-        doc = await fetch(source.origin_url)
-        nd = normdoc_from_fetched(doc, fallback_title=source.title, url=source.origin_url)
-        source.media_type = MediaType(nd.media_type)
-        title = (await arxiv_title(source.origin_url, fetch=fetch)) or nd.title
+        # The inbox only needs the title. Avoid downloading a second full PDF
+        # when capture and an export run at the same time.
+        title = await arxiv_title(source.origin_url, fetch=fetch)
+        if title:
+            source.media_type = MediaType.pdf
+        else:
+            nd = await _to_normdoc(source, fetch, previews=False)
+            source.media_type = MediaType(nd.media_type)
+            title = nd.title
         if source.title == host_of(source.origin_url) and title and title != source.title:
             source.title = title
         db.commit()

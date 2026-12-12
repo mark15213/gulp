@@ -105,3 +105,6 @@
     box-shadow: none;
   }
 }
+
+.reading { container: reader / inline-size; }
+.reading:has([data-compare="true"]) { max-width: 1480px; }

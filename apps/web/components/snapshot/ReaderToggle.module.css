@@ -46,3 +46,13 @@
     padding-left: var(--space-4);
   }
 }
+
+.comparing {
+  display: grid;
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+@container reader (max-width: 800px) {
+  .comparing { display: block; padding-bottom: 42dvh; }
+}

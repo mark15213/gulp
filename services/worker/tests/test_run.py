@@ -163,6 +163,9 @@ async def test_arxiv_source_uses_paper_strategy() -> None:
     s.flush()
 
     async def _fetch(url: str) -> FetchedDoc:
+        if url == "https://arxiv.org/pdf/2607.00123":
+            return FetchedDoc(content=(Path(__file__).parent / "fixtures/sample.pdf").read_bytes(),
+                              content_type="application/pdf")
         html = ("<html><body><article><p>Abstract of a serious paper.</p>"
                 "</article></body></html>")
         return FetchedDoc(content=html.encode(), content_type="text/html")
@@ -195,6 +198,9 @@ async def test_failure_sets_needs_attention() -> None:
     s.flush()
 
     async def _fetch(url: str) -> FetchedDoc:
+        if "/pdf/" in url:
+            return FetchedDoc(content=(Path(__file__).parent / "fixtures/sample.pdf").read_bytes(),
+                              content_type="application/pdf")
         html = "<html><body><article><p>Paper body.</p></article></body></html>"
         return FetchedDoc(content=html.encode(), content_type="text/html")
 
@@ -242,3 +248,17 @@ async def test_link_pipeline_writes_real_title_over_host_placeholder() -> None:
 
     await process_source(s, snap, fetch=_fetch, provider=FakeProvider(_OK))
     assert snap.title == "Real Title"  # host placeholder replaced by the extracted title
+
+
+async def test_arxiv_abstract_html_cannot_be_published_as_paper() -> None:
+    s = _session()
+    snap = _note(s)
+    snap.origin_url = "https://arxiv.org/abs/2307.03172v2"
+
+    async def fetch(url: str) -> FetchedDoc:
+        assert url == "https://arxiv.org/pdf/2307.03172v2"
+        return FetchedDoc(content=b"<p>Abstract only</p>", content_type="text/html")
+
+    await process_source(s, snap, fetch=fetch, provider=FakeProvider(_OK))
+    assert snap.status == SnapshotStatus.needs_attention
+    assert s.scalar(select(KnowledgePack)) is None

@@ -9,7 +9,7 @@ from app.core.auth import get_current_user
 from app.core.sessions import SessionStore, get_sessions
 from app.core.throttle import LoginThrottle, get_throttle
 from app.deps import get_db
-from app.schemas.auth import LoginRequest, RegisterRequest, UserPublic
+from app.schemas.auth import LoginRequest, RegisterRequest, StudyPreferences, UserPublic
 from app.services import auth as auth_service
 
 router = APIRouter(prefix="/auth")
@@ -68,4 +68,15 @@ def logout(
 
 @router.get("/me", response_model=UserPublic)
 def me(user: User = Depends(get_current_user)) -> User:
+    return user
+
+
+@router.patch("/me", response_model=UserPublic)
+def update_preferences(
+    req: StudyPreferences,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> User:
+    user.locale = req.locale
+    db.commit()
     return user

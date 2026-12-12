@@ -63,7 +63,7 @@ def test_default_requires_credential_and_known_model(client, ping_ok) -> None:  
     r = client.put("/me/llm/default", json={"provider": "deepseek", "model": "deepseek-chat"})
     assert r.status_code == 204
     body = client.get("/me/llm").json()
-    assert (body["default_provider"], body["default_model"]) == ("deepseek", "deepseek-chat")
+    assert (body["default_provider"], body["default_model"]) == ("deepseek", "deepseek-flash")
 
 
 def test_delete_credential_clears_matching_default(client, ping_ok) -> None:  # type: ignore[no-untyped-def]

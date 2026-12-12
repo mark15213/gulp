@@ -75,7 +75,10 @@ export default async function SnapshotPage({ params }: { params: Promise<{ id: s
         </>
       )}
 
-      {snap.status === "ready" && (await renderPack(id, snap.cards_status ?? null))}
+      {snap.status === "ready" && (await renderPack(
+        id, snap.cards_status ?? null, snap.media_type === "pdf" ? snap.content_body : null,
+        snap.origin_url,
+      ))}
     </>
   );
 
@@ -96,10 +99,13 @@ export default async function SnapshotPage({ params }: { params: Promise<{ id: s
 async function renderPack(
   id: string,
   cardsStatus: "generating" | "ready" | "failed" | null,
+  source: string | null,
+  originUrl: string | null,
 ) {
   const pack = await getPack(id);
   if (!pack) {
     return <p className="t-data" style={{ color: "var(--text-muted, #777)" }}>Pack not available.</p>;
   }
-  return <ReaderToggle pack={pack} snapshotId={id} cardsStatus={cardsStatus} />;
+  return <ReaderToggle pack={pack} snapshotId={id} cardsStatus={cardsStatus}
+    source={source} originUrl={originUrl} />;
 }

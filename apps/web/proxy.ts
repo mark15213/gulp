@@ -6,7 +6,7 @@ import {
 
 const SESSION_COOKIE = "gulp_session"; // must match API settings.session_cookie_name
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isPublic = isPublicAuthPath(pathname);
   const hasSession = request.cookies.has(SESSION_COOKIE);

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from gulp_shared.llm.base import ChatMessage, LLMError, LLMNotConfiguredError, ModelConfig
 from gulp_shared.llm.catalog import get_spec
 from gulp_shared.llm.crypto import decrypt_key
+from gulp_shared.llm.openai_compat import current_model
 from gulp_shared.models.user import User
 from gulp_shared.models.user_llm_credential import UserLLMCredential
 from gulp_shared.settings import settings
@@ -20,6 +21,7 @@ def _stored_config(
     db: Session, user_id: uuid.UUID, provider_name: str, model: str
 ) -> ModelConfig | None:
     spec = get_spec(provider_name)
+    model = current_model(provider_name, model)
     if model not in {item.id for item in spec.models}:
         raise LLMError(f"unknown model {model!r} for {provider_name}")
     cred = db.scalar(

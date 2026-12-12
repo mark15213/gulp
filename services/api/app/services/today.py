@@ -41,11 +41,14 @@ def _gulp_counts(db: Session, owner_id: uuid.UUID) -> tuple[int, int, dict[str, 
     for c in _accepted_cards(db, owner_id):
         ladder = c.ladder.value if c.ladder else "read"
         tally[mastery.daily_state(ladder)] += 1
-        if c.reps == 0:
-            new += 1
+        if c.reps == 0 and not c.lapses:
+            if c.next_review_at is None or mastery.is_due(_aware(c.next_review_at), now):
+                new += 1
         elif mastery.is_due(_aware(c.next_review_at), now):
             due += 1
-        if mastery.is_at_risk(_aware(c.next_review_at), c.interval_days, now):
+        if (c.reps or c.lapses) and mastery.is_at_risk(
+            _aware(c.next_review_at), c.interval_days, now
+        ):
             tally["at_risk"] += 1
     return due, new, tally
 

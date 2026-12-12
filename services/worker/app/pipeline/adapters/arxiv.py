@@ -5,6 +5,7 @@ so the generic PDF heuristic mis-titles them. The abstract page exposes a clean
 <meta name="citation_title">, which we use instead — for arxiv URLs only.
 """
 
+import html as html_lib
 import logging
 import re
 from collections.abc import Awaitable, Callable
@@ -18,7 +19,7 @@ logger = logging.getLogger("gulp.worker")
 _ARXIV_HOSTS = {"arxiv.org", "www.arxiv.org", "export.arxiv.org"}
 _ARXIV_PATH = re.compile(r"^/(?:pdf|abs)/(.+?)(?:\.pdf)?$", re.IGNORECASE)
 _CITATION_TITLE = re.compile(
-    r'<meta[^>]+name=["\']citation_title["\'][^>]+content=["\']([^"\']+)["\']',
+    r'<meta[^>]+name=["\']citation_title["\'][^>]+content=(["\'])(.+?)\1',
     re.IGNORECASE,
 )
 
@@ -33,6 +34,11 @@ def arxiv_id(url: str) -> str | None:
         return None
     ident = m.group(1)
     return ident or None
+
+
+def arxiv_pdf_url(url: str) -> str | None:
+    ident = arxiv_id(url)
+    return f"https://arxiv.org/pdf/{ident}" if ident else None
 
 
 def arxiv_abs_url(url: str) -> str | None:
@@ -60,4 +66,4 @@ async def arxiv_title(url: str, *, fetch: FetchFn = fetch_document) -> str | Non
         logger.debug("arxiv_title: failed to fetch abstract for %s", url, exc_info=True)
         return None
     m = _CITATION_TITLE.search(html)
-    return m.group(1).strip() if m else None
+    return html_lib.unescape(m.group(2)).strip() if m else None
